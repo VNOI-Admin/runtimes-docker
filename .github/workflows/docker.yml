@@ -4,6 +4,12 @@ on:
   pull_request:
   schedule:
     - cron: '0 0 * * 1'
+# One run at a time per branch, so two master runs can't interleave their
+# per-arch pushes and manifest step. Master runs queue instead of cancelling
+# (cancelling mid-push would leave tags half-updated); other refs cancel.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 jobs:
   amd64:
     runs-on: ubuntu-latest
@@ -100,23 +106,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      - uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
       - name: Push multi-arch manifests to Docker Hub
+        # Each tier's manifest.yml lists the target tag and its per-arch images;
+        # imagetools reads each image's platform from the registry.
+        # tier2 and tier3 temporarily disabled.
         run: |
-          docker run -v "$(pwd)":/code mplatform/manifest-tool \
-            --username="$DOCKER_USERNAME" --password="$DOCKER_PASSWORD" \
-            push from-spec /code/tiericpc/manifest.yml
-          docker run -v "$(pwd)":/code mplatform/manifest-tool \
-            --username="$DOCKER_USERNAME" --password="$DOCKER_PASSWORD" \
-            push from-spec /code/tiervnoj/manifest.yml
-          docker run -v "$(pwd)":/code mplatform/manifest-tool \
-            --username="$DOCKER_USERNAME" --password="$DOCKER_PASSWORD" \
-            push from-spec /code/tier1/manifest.yml
-          # docker run -v "$(pwd)":/code mplatform/manifest-tool \
-          #   --username="$DOCKER_USERNAME" --password="$DOCKER_PASSWORD" \
-          #   push from-spec /code/tier2/manifest.yml
-          # docker run -v "$(pwd)":/code mplatform/manifest-tool \
-          #   --username="$DOCKER_USERNAME" --password="$DOCKER_PASSWORD" \
-          #   push from-spec /code/tier3/manifest.yml
-        env:
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+          for tier in tiericpc tiervnoj tier1; do
+            spec="$tier/manifest.yml"
+            mapfile -t sources < <(yq '.manifests[].image' "$spec")
+            docker buildx imagetools create -t "$(yq '.image' "$spec")" "${sources[@]}"
+          done
