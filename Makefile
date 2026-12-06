@@ -10,8 +10,15 @@ image-tiericpc:
 image-tier1:
 	cd tier1 && docker build -t vnoj/runtimes-tier1 -t vnoj/runtimes-tier1:$(TAG) -t ghcr.io/vnoj/runtimes-tier1:$(TAG) .
 
+# scratch-run release assets use Go arch names (amd64/arm64). `$$` escapes `$`
+# so the shell, not make, expands `$$(uname -m)`.
+SCRATCHRUN_ARCH := $(shell [ "$$(uname -m)" = x86_64 ] && echo amd64 || echo arm64)
+
 image-tiervnoj: image-tier1
-	cd tiervnoj && docker build -t vnoj/runtimes-tiervnoj -t vnoj/runtimes-tiervnoj:$(TAG) -t ghcr.io/vnoj/runtimes-tiervnoj:$(TAG) .
+	cd tiervnoj && docker build -t vnoj/runtimes-tiervnoj -t vnoj/runtimes-tiervnoj:$(TAG) -t ghcr.io/vnoj/runtimes-tiervnoj:$(TAG) \
+			--build-arg SCRATCHRUN_ZIP_URL="$(shell ./github-curl https://api.github.com/repos/VNOI-Admin/scratch-run/releases/latest | jq -r '[.assets[] | select(.name | endswith("_linux_$(SCRATCHRUN_ARCH).zip")) | .browser_download_url][0]')" \
+			--build-arg KOTLIN_ZIP_URL="$(shell ./github-curl https://api.github.com/repos/JetBrains/kotlin/releases | jq -r '[.[] | select(.prerelease | not) | .assets | flatten | .[] | select((.name | startswith("kotlin-compiler")) and (.name | endswith(".zip"))) | .browser_download_url][0]')" \
+			.
 
 image-tier2: image-tier1
 	cd tier2 && docker build -t vnoj/runtimes-tier2 -t vnoj/runtimes-tier2:$(TAG) -t ghcr.io/vnoj/runtimes-tier2:$(TAG) \
