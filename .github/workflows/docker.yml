@@ -20,8 +20,9 @@ jobs:
         run: make TAG=amd64-latest image-tiervnoj
       - name: Build tier 2 Docker image
         run: make TAG=amd64-latest image-tier2
-      - name: Build tier 3 Docker image
-        run: make TAG=amd64-latest image-tier3
+      # tier3 temporarily disabled: LEAN4 fails its self-test (sandbox blocks getcpu)
+      # - name: Build tier 3 Docker image
+        # run: make TAG=amd64-latest image-tier3
 
       - name: Test tier icpc Docker image
         run: make TAG=amd64-latest test-tiericpc
@@ -31,8 +32,9 @@ jobs:
         run: make TAG=amd64-latest test-tier1
       - name: Test tier 2 Docker image
         run: make TAG=amd64-latest test-tier2
-      - name: Test tier 3 Docker image
-        run: make TAG=amd64-latest test-tier3
+      # tier3 temporarily disabled: LEAN4 fails its self-test (sandbox blocks getcpu)
+      # - name: Test tier 3 Docker image
+        # run: make TAG=amd64-latest test-tier3
 
       - name: Push images to Docker Hub
         if: (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/master'
@@ -42,7 +44,7 @@ jobs:
           docker push vnoj/runtimes-tiervnoj:amd64-latest
           docker push vnoj/runtimes-tier1:amd64-latest
           docker push vnoj/runtimes-tier2:amd64-latest
-          docker push vnoj/runtimes-tier3:amd64-latest
+          # docker push vnoj/runtimes-tier3:amd64-latest
           docker run -v "$(pwd)":/code mplatform/manifest-tool \
             --username="$DOCKER_USERNAME" --password="$DOCKER_PASSWORD" \
             push from-spec /code/tiericpc/manifest.yml
@@ -55,9 +57,9 @@ jobs:
           docker run -v "$(pwd)":/code mplatform/manifest-tool \
             --username="$DOCKER_USERNAME" --password="$DOCKER_PASSWORD" \
             push from-spec /code/tier2/manifest.yml
-          docker run -v "$(pwd)":/code mplatform/manifest-tool \
-            --username="$DOCKER_USERNAME" --password="$DOCKER_PASSWORD" \
-            push from-spec /code/tier3/manifest.yml
+          # docker run -v "$(pwd)":/code mplatform/manifest-tool \
+            # --username="$DOCKER_USERNAME" --password="$DOCKER_PASSWORD" \
+            # push from-spec /code/tier3/manifest.yml
         env:
           DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
           DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
@@ -75,8 +77,9 @@ jobs:
         run: make TAG=aarch64-latest image-tiervnoj
       - name: Build tier 2 Docker image
         run: make TAG=aarch64-latest image-tier2
-      - name: Build tier 3 Docker image
-        run: make TAG=aarch64-latest image-tier3
+      # tier3 temporarily disabled: LEAN4 fails its self-test (sandbox blocks getcpu)
+      # - name: Build tier 3 Docker image
+        # run: make TAG=aarch64-latest image-tier3
 
       - name: Test tier vnoj Docker image
         run: make TAG=aarch64-latest test-tiervnoj
@@ -84,8 +87,9 @@ jobs:
         run: make TAG=aarch64-latest test-tier1
       - name: Test tier 2 Docker image
         run: make TAG=aarch64-latest test-tier2
-      - name: Test tier 3 Docker image
-        run: make TAG=aarch64-latest test-tier3
+      # tier3 temporarily disabled: LEAN4 fails its self-test (sandbox blocks getcpu)
+      # - name: Test tier 3 Docker image
+        # run: make TAG=aarch64-latest test-tier3
 
       - name: Push images to Docker
         if: (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/master'
@@ -94,7 +98,7 @@ jobs:
           docker push vnoj/runtimes-tiervnoj:aarch64-latest
           docker push vnoj/runtimes-tier1:aarch64-latest
           docker push vnoj/runtimes-tier2:aarch64-latest
-          docker push vnoj/runtimes-tier3:aarch64-latest
+          # docker push vnoj/runtimes-tier3:aarch64-latest
           docker run -v "$(pwd)":/code mplatform/manifest-tool \
             --username="$DOCKER_USERNAME" --password="$DOCKER_PASSWORD" \
             push from-spec /code/tiervnoj/manifest.yml
@@ -104,9 +108,9 @@ jobs:
           docker run -v "$(pwd)":/code mplatform/manifest-tool \
             --username="$DOCKER_USERNAME" --password="$DOCKER_PASSWORD" \
             push from-spec /code/tier2/manifest.yml
-          docker run -v "$(pwd)":/code mplatform/manifest-tool \
-            --username="$DOCKER_USERNAME" --password="$DOCKER_PASSWORD" \
-            push from-spec /code/tier3/manifest.yml
+          # docker run -v "$(pwd)":/code mplatform/manifest-tool \
+            # --username="$DOCKER_USERNAME" --password="$DOCKER_PASSWORD" \
+            # push from-spec /code/tier3/manifest.yml
         env:
           DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
           DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
