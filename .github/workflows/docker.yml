@@ -10,6 +10,10 @@ on:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+# Authenticates ./github-curl (used by the Makefile to resolve release URLs),
+# raising the GitHub API limit from 60/h per runner IP to 1,000/h per repo.
+env:
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 jobs:
   amd64:
     runs-on: ubuntu-latest

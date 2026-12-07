@@ -4,9 +4,11 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends openjdk-25-jdk-headless openjdk-25-jre-headless golang unzip jq && \
     rm -rf /var/lib/apt/lists/*
 
+ARG SCRATCHRUN_ZIP_URL
+ARG KOTLIN_ZIP_URL
+
 # Install scratch-run + pypy2 + kotlin + rust
-RUN ARCH=$([ $(uname -m) = "x86_64" ] && echo "amd64" || echo "arm64") && \
-    curl --location -o scratch-run.zip $(curl -s https://api.github.com/repos/VNOI-Admin/scratch-run/releases/latest | grep -o -m 1 "https://github\.com.*.*linux_$ARCH\.zip") && \
+RUN curl -fsSL -o scratch-run.zip "$SCRATCHRUN_ZIP_URL" && \
         unzip scratch-run.zip && \
         mv scratch-run /usr/bin/scratch-run && \
         rm scratch-run.zip && \
@@ -15,8 +17,7 @@ RUN ARCH=$([ $(uname -m) = "x86_64" ] && echo "amd64" || echo "arm64") && \
         tar xz -C /opt/pypy2 --strip-components=1 && /opt/pypy2/bin/pypy -mcompileall && \
         chmod a+rx /opt/pypy2/lib /opt/pypy2/lib/*.so* && \
         rm -f /opt/pypy2/bin/python* && \
-    curl -L -okotlin.zip "$(curl -s https://api.github.com/repos/JetBrains/kotlin/releases | \
-        jq -r '[.[] | select(.prerelease | not) | .assets | flatten | .[] | select((.name | startswith("kotlin-compiler")) and (.name | endswith(".zip"))) | .browser_download_url][0]')" && \
+    curl -fsSL -o kotlin.zip "$KOTLIN_ZIP_URL" && \
         unzip kotlin.zip && mv kotlinc /opt/kotlin && rm kotlin.zip && \
     runuser judge -c 'curl https://sh.rustup.rs -sSf | sh -s -- -y' && \
         mkdir rust && ( \
