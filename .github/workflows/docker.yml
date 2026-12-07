@@ -46,13 +46,12 @@ jobs:
         if: (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/master'
         run: |
           echo "$DOCKER_PASSWORD" | docker login --username "$DOCKER_USERNAME" --password-stdin
-          # Also push a per-run tag that no other run overwrites; the manifest
-          # job builds :latest from it. Same value in every job of this run.
-          RUN_TAG="$GITHUB_RUN_NUMBER-${GITHUB_SHA::7}"
+          # Push only this run's staging tag. The publish job moves the public
+          # tags (:latest, :amd64-latest) once every architecture has passed.
+          BUILD="$GITHUB_RUN_NUMBER-${GITHUB_SHA::7}"
           push() {
-            docker push "$1:amd64-latest"
-            docker tag "$1:amd64-latest" "$1:amd64-$RUN_TAG"
-            docker push "$1:amd64-$RUN_TAG"
+            docker tag "$1:amd64-latest" "$1:amd64-$BUILD"
+            docker push "$1:amd64-$BUILD"
           }
           push vnoj/runtimes-tiericpc
           push vnoj/runtimes-tiervnoj
@@ -100,13 +99,12 @@ jobs:
         if: (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/master'
         run: |
           echo "$DOCKER_PASSWORD" | docker login --username "$DOCKER_USERNAME" --password-stdin
-          # Also push a per-run tag that no other run overwrites; the manifest
-          # job builds :latest from it. Same value in every job of this run.
-          RUN_TAG="$GITHUB_RUN_NUMBER-${GITHUB_SHA::7}"
+          # Push only this run's staging tag. The publish job moves the public
+          # tags (:latest, :aarch64-latest) once every architecture has passed.
+          BUILD="$GITHUB_RUN_NUMBER-${GITHUB_SHA::7}"
           push() {
-            docker push "$1:aarch64-latest"
-            docker tag "$1:aarch64-latest" "$1:aarch64-$RUN_TAG"
-            docker push "$1:aarch64-$RUN_TAG"
+            docker tag "$1:aarch64-latest" "$1:aarch64-$BUILD"
+            docker push "$1:aarch64-$BUILD"
           }
           push vnoj/runtimes-tiericpc
           push vnoj/runtimes-tiervnoj
@@ -117,9 +115,9 @@ jobs:
           DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
           DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
 
-  # Runs only after both architectures pushed successfully, so :latest
-  # never mixes a fresh image with a stale (or missing) one.
-  manifest:
+  # Publishes the public tags only after every architecture built, passed its
+  # tests and pushed its staging tag, so they never mix runs or move on failure.
+  publish:
     needs: [amd64, arm64]
     if: (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
@@ -128,21 +126,34 @@ jobs:
       matrix:
         tier: [tiericpc, tiervnoj, tier1]  # tier2, tier3 temporarily disabled
     steps:
-      - uses: actions/checkout@v6
-      - name: Push multi-arch manifests to Docker Hub
-        # Point the spec at this run's per-arch tags instead of the -latest ones,
-        # which an overlapping run may have moved. Pushes :latest, then the same
-        # images as :<run tag> so judges can pin an exact build.
+      - name: Publish tags to Docker Hub
         run: |
-          RUN_TAG="$GITHUB_RUN_NUMBER-${GITHUB_SHA::7}"
-          sed "s/-latest\$/-$RUN_TAG/" "$TIER/manifest.yml" > latest.yml
-          sed "s/:latest\$/:$RUN_TAG/" latest.yml > run-tag.yml
-          docker run -v "$(pwd)":/code mplatform/manifest-tool \
-            --username="$DOCKER_USERNAME" --password="$DOCKER_PASSWORD" \
-            push from-spec /code/latest.yml
-          docker run -v "$(pwd)":/code mplatform/manifest-tool \
-            --username="$DOCKER_USERNAME" --password="$DOCKER_PASSWORD" \
-            push from-spec /code/run-tag.yml
+          echo "$DOCKER_PASSWORD" | docker login --username "$DOCKER_USERNAME" --password-stdin
+          repo="vnoj/runtimes-$TIER"
+          build="$GITHUB_RUN_NUMBER-${GITHUB_SHA::7}"
+
+          # Runs can finish out of order. Don't let an older run replace a newer
+          # :latest; the run number is recorded in its annotations below.
+          current=$(docker buildx imagetools inspect --raw "$repo:latest" |
+            jq -r '.annotations["org.opencontainers.image.version"] // empty')
+          if [[ "$current" =~ ^([0-9]+)- ]] && (( BASH_REMATCH[1] > GITHUB_RUN_NUMBER )); then
+            echo "$repo:latest is from newer run $current; leaving it."
+            exit 0
+          fi
+
+          # Multi-arch :latest, plus :<build> for pinning an exact build.
+          docker buildx imagetools create \
+            --annotation "index:org.opencontainers.image.version=$build" \
+            --annotation "index:org.opencontainers.image.revision=$GITHUB_SHA" \
+            -t "$repo:latest" -t "$repo:$build" \
+            "$repo:amd64-$build" "$repo:aarch64-$build"
+          # Per-arch tags, copied unchanged from this run's staging tags.
+          docker buildx imagetools create --prefer-index=false \
+            -t "$repo:amd64-latest" "$repo:amd64-$build"
+          docker buildx imagetools create --prefer-index=false \
+            -t "$repo:aarch64-latest" "$repo:aarch64-$build"
+
+          docker buildx imagetools inspect "$repo:latest"
         env:
           TIER: ${{ matrix.tier }}
           DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
