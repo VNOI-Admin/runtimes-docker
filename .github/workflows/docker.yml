@@ -9,49 +9,57 @@ on:
 env:
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 jobs:
-  amd64:
-    runs-on: ubuntu-latest
+  build:
+    strategy:
+      fail-fast: false  # report both architectures even if one fails
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v6
       - name: Clean Docker images
-        run: make TAG=amd64-latest clean
+        run: make TAG=${{ matrix.arch }}-latest clean
 
       - name: Build tier icpc Docker image
-        run: make TAG=amd64-latest image-tiericpc
+        run: make TAG=${{ matrix.arch }}-latest image-tiericpc
       - name: Build tier 1 Docker image
-        run: make TAG=amd64-latest image-tier1
+        run: make TAG=${{ matrix.arch }}-latest image-tier1
       - name: Build tier vnoj Docker image
-        run: make TAG=amd64-latest image-tiervnoj
+        run: make TAG=${{ matrix.arch }}-latest image-tiervnoj
       # tier2 temporarily disabled
       # - name: Build tier 2 Docker image
-        # run: make TAG=amd64-latest image-tier2
+        # run: make TAG=${{ matrix.arch }}-latest image-tier2
       # tier3 temporarily disabled: LEAN4 fails its self-test (sandbox blocks getcpu)
       # - name: Build tier 3 Docker image
-        # run: make TAG=amd64-latest image-tier3
+        # run: make TAG=${{ matrix.arch }}-latest image-tier3
 
       - name: Test tier icpc Docker image
-        run: make TAG=amd64-latest test-tiericpc
+        run: make TAG=${{ matrix.arch }}-latest test-tiericpc
       - name: Test tier vnoj Docker image
-        run: make TAG=amd64-latest test-tiervnoj
+        run: make TAG=${{ matrix.arch }}-latest test-tiervnoj
       - name: Test tier 1 Docker image
-        run: make TAG=amd64-latest test-tier1
+        run: make TAG=${{ matrix.arch }}-latest test-tier1
       # tier2 temporarily disabled
       # - name: Test tier 2 Docker image
-        # run: make TAG=amd64-latest test-tier2
+        # run: make TAG=${{ matrix.arch }}-latest test-tier2
       # tier3 temporarily disabled: LEAN4 fails its self-test (sandbox blocks getcpu)
       # - name: Test tier 3 Docker image
-        # run: make TAG=amd64-latest test-tier3
+        # run: make TAG=${{ matrix.arch }}-latest test-tier3
 
       - name: Push images to Docker Hub
         if: (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/master'
         run: |
           echo "$DOCKER_PASSWORD" | docker login --username "$DOCKER_USERNAME" --password-stdin
           # Push only this run's staging tag. The publish job moves the public
-          # tags (:latest, :amd64-latest) once every architecture has passed.
+          # tags (:latest, :$ARCH-latest) once every architecture has passed.
           BUILD="$GITHUB_RUN_NUMBER-${GITHUB_SHA::7}"
           push() {
-            docker tag "$1:amd64-latest" "$1:amd64-$BUILD"
-            docker push "$1:amd64-$BUILD"
+            docker tag "$1:$ARCH-latest" "$1:$ARCH-$BUILD"
+            docker push "$1:$ARCH-$BUILD"
           }
           push vnoj/runtimes-tiericpc
           push vnoj/runtimes-tiervnoj
@@ -59,66 +67,14 @@ jobs:
           # push vnoj/runtimes-tier2
           # push vnoj/runtimes-tier3
         env:
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-
-  arm64:
-    runs-on: ubuntu-24.04-arm
-    steps:
-      - uses: actions/checkout@v6
-      - name: Clean Docker images
-        run: make TAG=aarch64-latest clean
-
-      - name: Build tier icpc Docker image
-        run: make TAG=aarch64-latest image-tiericpc
-      - name: Build tier 1 Docker image
-        run: make TAG=aarch64-latest image-tier1
-      - name: Build tier vnoj Docker image
-        run: make TAG=aarch64-latest image-tiervnoj
-      # tier2 temporarily disabled
-      # - name: Build tier 2 Docker image
-        # run: make TAG=aarch64-latest image-tier2
-      # tier3 temporarily disabled: LEAN4 fails its self-test (sandbox blocks getcpu)
-      # - name: Build tier 3 Docker image
-        # run: make TAG=aarch64-latest image-tier3
-
-      - name: Test tier icpc Docker image
-        run: make TAG=aarch64-latest test-tiericpc
-      - name: Test tier vnoj Docker image
-        run: make TAG=aarch64-latest test-tiervnoj
-      - name: Test tier 1 Docker image
-        run: make TAG=aarch64-latest test-tier1
-      # tier2 temporarily disabled
-      # - name: Test tier 2 Docker image
-        # run: make TAG=aarch64-latest test-tier2
-      # tier3 temporarily disabled: LEAN4 fails its self-test (sandbox blocks getcpu)
-      # - name: Test tier 3 Docker image
-        # run: make TAG=aarch64-latest test-tier3
-
-      - name: Push images to Docker
-        if: (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/master'
-        run: |
-          echo "$DOCKER_PASSWORD" | docker login --username "$DOCKER_USERNAME" --password-stdin
-          # Push only this run's staging tag. The publish job moves the public
-          # tags (:latest, :aarch64-latest) once every architecture has passed.
-          BUILD="$GITHUB_RUN_NUMBER-${GITHUB_SHA::7}"
-          push() {
-            docker tag "$1:aarch64-latest" "$1:aarch64-$BUILD"
-            docker push "$1:aarch64-$BUILD"
-          }
-          push vnoj/runtimes-tiericpc
-          push vnoj/runtimes-tiervnoj
-          push vnoj/runtimes-tier1
-          # push vnoj/runtimes-tier2
-          # push vnoj/runtimes-tier3
-        env:
+          ARCH: ${{ matrix.arch }}
           DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
           DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
 
   # Publishes the public tags only after every architecture built, passed its
   # tests and pushed its staging tag, so they never mix runs or move on failure.
   publish:
-    needs: [amd64, arm64]
+    needs: build
     if: (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     strategy:
