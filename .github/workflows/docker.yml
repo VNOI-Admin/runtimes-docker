@@ -8,12 +8,6 @@ on:
 # raising the GitHub API limit from 60/h per runner IP to 1,000/h per repo.
 env:
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-# One run at a time per branch, so two master runs can't interleave their
-# per-arch pushes and manifest step. Master runs queue instead of cancelling
-# (cancelling mid-push would leave tags half-updated); other refs cancel.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 jobs:
   amd64:
     runs-on: ubuntu-latest
@@ -52,11 +46,19 @@ jobs:
         if: (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/master'
         run: |
           echo "$DOCKER_PASSWORD" | docker login --username "$DOCKER_USERNAME" --password-stdin
-          docker push vnoj/runtimes-tiericpc:amd64-latest
-          docker push vnoj/runtimes-tiervnoj:amd64-latest
-          docker push vnoj/runtimes-tier1:amd64-latest
-          # docker push vnoj/runtimes-tier2:amd64-latest
-          # docker push vnoj/runtimes-tier3:amd64-latest
+          # Also push a per-run tag that no other run overwrites; the manifest
+          # job builds :latest from it. Same value in every job of this run.
+          RUN_TAG="$GITHUB_RUN_NUMBER-${GITHUB_SHA::7}"
+          push() {
+            docker push "$1:amd64-latest"
+            docker tag "$1:amd64-latest" "$1:amd64-$RUN_TAG"
+            docker push "$1:amd64-$RUN_TAG"
+          }
+          push vnoj/runtimes-tiericpc
+          push vnoj/runtimes-tiervnoj
+          push vnoj/runtimes-tier1
+          # push vnoj/runtimes-tier2
+          # push vnoj/runtimes-tier3
         env:
           DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
           DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
@@ -98,11 +100,19 @@ jobs:
         if: (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/master'
         run: |
           echo "$DOCKER_PASSWORD" | docker login --username "$DOCKER_USERNAME" --password-stdin
-          docker push vnoj/runtimes-tiericpc:aarch64-latest
-          docker push vnoj/runtimes-tiervnoj:aarch64-latest
-          docker push vnoj/runtimes-tier1:aarch64-latest
-          # docker push vnoj/runtimes-tier2:aarch64-latest
-          # docker push vnoj/runtimes-tier3:aarch64-latest
+          # Also push a per-run tag that no other run overwrites; the manifest
+          # job builds :latest from it. Same value in every job of this run.
+          RUN_TAG="$GITHUB_RUN_NUMBER-${GITHUB_SHA::7}"
+          push() {
+            docker push "$1:aarch64-latest"
+            docker tag "$1:aarch64-latest" "$1:aarch64-$RUN_TAG"
+            docker push "$1:aarch64-$RUN_TAG"
+          }
+          push vnoj/runtimes-tiericpc
+          push vnoj/runtimes-tiervnoj
+          push vnoj/runtimes-tier1
+          # push vnoj/runtimes-tier2
+          # push vnoj/runtimes-tier3
         env:
           DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
           DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
@@ -119,11 +129,20 @@ jobs:
         tier: [tiericpc, tiervnoj, tier1]  # tier2, tier3 temporarily disabled
     steps:
       - uses: actions/checkout@v6
-      - name: Push multi-arch manifest to Docker Hub
+      - name: Push multi-arch manifests to Docker Hub
+        # Point the spec at this run's per-arch tags instead of the -latest ones,
+        # which an overlapping run may have moved. Pushes :latest, then the same
+        # images as :<run tag> so judges can pin an exact build.
         run: |
+          RUN_TAG="$GITHUB_RUN_NUMBER-${GITHUB_SHA::7}"
+          sed "s/-latest\$/-$RUN_TAG/" "$TIER/manifest.yml" > latest.yml
+          sed "s/:latest\$/:$RUN_TAG/" latest.yml > run-tag.yml
           docker run -v "$(pwd)":/code mplatform/manifest-tool \
             --username="$DOCKER_USERNAME" --password="$DOCKER_PASSWORD" \
-            push from-spec "/code/$TIER/manifest.yml"
+            push from-spec /code/latest.yml
+          docker run -v "$(pwd)":/code mplatform/manifest-tool \
+            --username="$DOCKER_USERNAME" --password="$DOCKER_PASSWORD" \
+            push from-spec /code/run-tag.yml
         env:
           TIER: ${{ matrix.tier }}
           DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
