@@ -1,7 +1,10 @@
 name: Build Docker Images
 on:
+  # Branches are built through their pull request; push only builds master.
   push:
+    branches: [master]
   pull_request:
+  workflow_dispatch:
   schedule:
     - cron: '0 0 * * 1'
 # Authenticates ./github-curl (used by the Makefile to resolve release URLs),
@@ -51,7 +54,7 @@ jobs:
         # run: make TAG=${{ matrix.arch }}-latest test-tier3
 
       - name: Push images to Docker Hub
-        if: (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/master'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
         run: |
           echo "$DOCKER_PASSWORD" | docker login --username "$DOCKER_USERNAME" --password-stdin
           # Push only this run's staging tag. The publish job moves the public
@@ -75,7 +78,7 @@ jobs:
   # tests and pushed its staging tag, so they never mix runs or move on failure.
   publish:
     needs: build
-    if: (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/master'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false  # one tier failing doesn't stop the others
