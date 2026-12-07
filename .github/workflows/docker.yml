@@ -1,6 +1,5 @@
 name: Build Docker Images
 on:
-  # Branches are built through their pull request; push only builds master.
   push:
     branches: [master]
   pull_request:
@@ -14,7 +13,7 @@ env:
 jobs:
   build:
     strategy:
-      fail-fast: false  # report both architectures even if one fails
+      fail-fast: false
       matrix:
         include:
           - runner: ubuntu-latest
@@ -57,8 +56,7 @@ jobs:
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
         run: |
           echo "$DOCKER_PASSWORD" | docker login --username "$DOCKER_USERNAME" --password-stdin
-          # Push only this run's staging tag. The publish job moves the public
-          # tags (:latest, :$ARCH-latest) once every architecture has passed.
+          # Staging tag only; the publish job moves the public tags.
           BUILD="$GITHUB_RUN_NUMBER-${GITHUB_SHA::7}"
           push() {
             docker tag "$1:$ARCH-latest" "$1:$ARCH-$BUILD"
@@ -74,14 +72,12 @@ jobs:
           DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
           DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
 
-  # Publishes the public tags only after every architecture built, passed its
-  # tests and pushed its staging tag, so they never mix runs or move on failure.
   publish:
     needs: build
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     strategy:
-      fail-fast: false  # one tier failing doesn't stop the others
+      fail-fast: false
       matrix:
         tier: [tiericpc, tiervnoj, tier1]  # tier2, tier3 temporarily disabled
     steps:
@@ -91,8 +87,7 @@ jobs:
           repo="vnoj/runtimes-$TIER"
           build="$GITHUB_RUN_NUMBER-${GITHUB_SHA::7}"
 
-          # Runs can finish out of order. Don't let an older run replace a newer
-          # :latest; the run number is recorded in its annotations below.
+          # Don't let a run that finished late overwrite a newer :latest.
           current=$(docker buildx imagetools inspect --raw "$repo:latest" |
             jq -r '.annotations["org.opencontainers.image.version"] // empty')
           if [[ "$current" =~ ^([0-9]+)- ]] && (( BASH_REMATCH[1] > GITHUB_RUN_NUMBER )); then
@@ -100,13 +95,11 @@ jobs:
             exit 0
           fi
 
-          # Multi-arch :latest, plus :<build> for pinning an exact build.
           docker buildx imagetools create \
             --annotation "index:org.opencontainers.image.version=$build" \
             --annotation "index:org.opencontainers.image.revision=$GITHUB_SHA" \
             -t "$repo:latest" -t "$repo:$build" \
             "$repo:amd64-$build" "$repo:aarch64-$build"
-          # Per-arch tags, copied unchanged from this run's staging tags.
           docker buildx imagetools create --prefer-index=false \
             -t "$repo:amd64-latest" "$repo:amd64-$build"
           docker buildx imagetools create --prefer-index=false \
