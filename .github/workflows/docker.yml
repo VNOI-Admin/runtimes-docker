@@ -4,16 +4,16 @@ on:
   pull_request:
   schedule:
     - cron: '0 0 * * 1'
+# Authenticates ./github-curl (used by the Makefile to resolve release URLs),
+# raising the GitHub API limit from 60/h per runner IP to 1,000/h per repo.
+env:
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 # One run at a time per branch, so two master runs can't interleave their
 # per-arch pushes and manifest step. Master runs queue instead of cancelling
 # (cancelling mid-push would leave tags half-updated); other refs cancel.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
-# Authenticates ./github-curl (used by the Makefile to resolve release URLs),
-# raising the GitHub API limit from 60/h per runner IP to 1,000/h per repo.
-env:
-  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 jobs:
   amd64:
     runs-on: ubuntu-latest
@@ -68,6 +68,8 @@ jobs:
       - name: Clean Docker images
         run: make TAG=aarch64-latest clean
 
+      - name: Build tier icpc Docker image
+        run: make TAG=aarch64-latest image-tiericpc
       - name: Build tier 1 Docker image
         run: make TAG=aarch64-latest image-tier1
       - name: Build tier vnoj Docker image
@@ -79,6 +81,8 @@ jobs:
       # - name: Build tier 3 Docker image
         # run: make TAG=aarch64-latest image-tier3
 
+      - name: Test tier icpc Docker image
+        run: make TAG=aarch64-latest test-tiericpc
       - name: Test tier vnoj Docker image
         run: make TAG=aarch64-latest test-tiervnoj
       - name: Test tier 1 Docker image
@@ -94,6 +98,7 @@ jobs:
         if: (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/master'
         run: |
           echo "$DOCKER_PASSWORD" | docker login --username "$DOCKER_USERNAME" --password-stdin
+          docker push vnoj/runtimes-tiericpc:aarch64-latest
           docker push vnoj/runtimes-tiervnoj:aarch64-latest
           docker push vnoj/runtimes-tier1:aarch64-latest
           # docker push vnoj/runtimes-tier2:aarch64-latest
