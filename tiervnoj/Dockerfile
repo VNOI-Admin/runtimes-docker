@@ -4,9 +4,10 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends openjdk-25-jdk-headless openjdk-25-jre-headless golang unzip jq && \
     rm -rf /var/lib/apt/lists/*
 
-ARG SCRATCH_RUN_VERSION=0.1.7
-RUN curl -fsSL -o /tmp/scratch-run.zip \
-        "https://github.com/VNOI-Admin/scratch-run/releases/download/${SCRATCH_RUN_VERSION}/scratch-run_${SCRATCH_RUN_VERSION}_linux_$(dpkg --print-architecture).zip" && \
+ARG SCRATCHRUN_ZIP_URL
+RUN version=0.1.7 && \
+    url="${SCRATCHRUN_ZIP_URL:-https://github.com/VNOI-Admin/scratch-run/releases/download/$version/scratch-run_${version}_linux_$(dpkg --print-architecture).zip}" && \
+    curl -fsSL -o /tmp/scratch-run.zip "$url" && \
     unzip /tmp/scratch-run.zip -d /tmp && \
     install -m 0755 /tmp/scratch-run /usr/bin/scratch-run && \
     rm /tmp/scratch-run /tmp/scratch-run.zip
