@@ -5,17 +5,14 @@ RUN apt-get update && \
     rm -rf /var/lib/apt/lists/*
 
 ARG SCRATCHRUN_ZIP_URL
-RUN version=0.1.7 && \
-    url="${SCRATCHRUN_ZIP_URL:-https://github.com/VNOI-Admin/scratch-run/releases/download/$version/scratch-run_${version}_linux_$(dpkg --print-architecture).zip}" && \
-    curl -fsSL -o /tmp/scratch-run.zip "$url" && \
-    unzip /tmp/scratch-run.zip -d /tmp && \
-    install -m 0755 /tmp/scratch-run /usr/bin/scratch-run && \
-    rm /tmp/scratch-run /tmp/scratch-run.zip
-
 ARG KOTLIN_ZIP_URL
 
-# Install pypy2 + kotlin + rust
-RUN if [ "$(arch)" = x86_64 ]; then PYPY_ARCH=linux64; else PYPY_ARCH="$(arch)"; fi && \
+# Install scratch-run + pypy2 + kotlin + rust
+RUN curl -fsSL -o scratch-run.zip "$SCRATCHRUN_ZIP_URL" && \
+        unzip scratch-run.zip && \
+        mv scratch-run /usr/bin/scratch-run && \
+        rm scratch-run.zip && \
+    if [ "$(arch)" = x86_64 ]; then PYPY_ARCH=linux64; else PYPY_ARCH="$(arch)"; fi && \
     mkdir /opt/pypy2 && curl -L "$(curl https://pypy.org/download.html | grep "/pypy2.*$PYPY_ARCH" | head -n1 | cut -d'"' -f4)" | \
         tar xz -C /opt/pypy2 --strip-components=1 && /opt/pypy2/bin/pypy -mcompileall && \
         chmod a+rx /opt/pypy2/lib /opt/pypy2/lib/*.so* && \

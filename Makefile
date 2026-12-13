@@ -1,6 +1,4 @@
 TAG ?= latest
-# Leave empty to use the Scratch release pinned in the VNOJ Dockerfile.
-export SCRATCHRUN_ZIP_URL ?=
 
 .PHONY: all image-tiericpc image-tiervnoj image-tier1 image-tier2 image-tier3 clean test-tiericpc test-tiervnoj test-tier1 test-tier2 test-tier3
 
@@ -14,7 +12,7 @@ image-tier1:
 
 image-tiervnoj: image-tier1
 	cd tiervnoj && docker build -t vnoj/runtimes-tiervnoj -t vnoj/runtimes-tiervnoj:$(TAG) -t ghcr.io/vnoj/runtimes-tiervnoj:$(TAG) \
-			--build-arg SCRATCHRUN_ZIP_URL="$$SCRATCHRUN_ZIP_URL" \
+			--build-arg SCRATCHRUN_ZIP_URL="$(shell ARCH=$$([ $$(uname -m) = "x86_64" ] && echo "amd64" || echo "arm64") && ./github-curl https://api.github.com/repos/VNOI-Admin/scratch-run/releases/latest | grep -o -m 1 "https://github\.com.*.*linux_$$ARCH\.zip")" \
 			--build-arg KOTLIN_ZIP_URL="$(shell ./github-curl https://api.github.com/repos/JetBrains/kotlin/releases | jq -r '[.[] | select(.prerelease | not) | .assets | flatten | .[] | select((.name | startswith("kotlin-compiler")) and (.name | endswith(".zip"))) | .browser_download_url][0]')" \
 			.
 
