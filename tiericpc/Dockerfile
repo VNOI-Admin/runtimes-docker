@@ -12,6 +12,12 @@ RUN curl -L -okotlin.zip https://github.com/JetBrains/kotlin/releases/download/v
 RUN apt-get clean && rm -rf /var/lib/apt/lists/* && \
     useradd -m judge
 
+COPY shared/Windows.pas /usr/lib/fpc/Windows.pas
+COPY shared/download_testlib_and_precompile /tmp/download_testlib_and_precompile
+RUN fpc -Fe/dev/stderr -O2 /usr/lib/fpc/Windows.pas && \
+    /tmp/download_testlib_and_precompile && \
+    rm /tmp/download_testlib_and_precompile
+
 ENV PATH="/opt/kotlin/bin:${PATH}"
 
 ENTRYPOINT ["/usr/bin/tini", "/code/run"]
