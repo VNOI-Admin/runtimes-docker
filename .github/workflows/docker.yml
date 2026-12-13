@@ -39,6 +39,13 @@ jobs:
       # - name: Build tier 3 Docker image
         # run: make TAG=${{ matrix.arch }}-latest image-tier3
 
+      - name: Check Scratch is available only in VNOJ
+        run: |
+          docker run --rm --entrypoint /bin/sh vnoj/runtimes-tiervnoj -ec 'command -v scratch-run'
+          for tier in tier1 tiericpc; do
+            docker run --rm --entrypoint /bin/sh "vnoj/runtimes-$tier" -ec '! command -v scratch-run'
+          done
+
       - name: Test tier icpc Docker image
         run: make TAG=${{ matrix.arch }}-latest test-tiericpc
       - name: Test tier vnoj Docker image

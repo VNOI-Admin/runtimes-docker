@@ -4,7 +4,9 @@ mkdir /judge
 cd /judge || exit
 curl -L https://github.com/VNOI-Admin/judge-server/archive/master.tar.gz | tar -xz --strip-components=1
 
-sed -i "s/^ALLOW_FAIL = {/ALLOW_FAIL = {'NODEJS', /" .docker.test.py
+# Scratch is only provided by the VNOJ image.
+sed -i -e "s/^ALLOW_FAIL = {/ALLOW_FAIL = {'NODEJS', /" \
+    -e "s/^OVERRIDES = {}$/OVERRIDES = {'SCRATCH': None}/" .docker.test.py
 
 python3 -m venv --prompt=DMOJ env
 env/bin/pip3 install -e .
