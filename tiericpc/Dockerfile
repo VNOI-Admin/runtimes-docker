@@ -12,6 +12,9 @@ RUN curl -L -okotlin.zip https://github.com/JetBrains/kotlin/releases/download/v
 RUN apt-get clean && rm -rf /var/lib/apt/lists/* && \
     useradd -m judge
 
+COPY shared/ /tmp/judge-toolchain/
+RUN bash /tmp/judge-toolchain/install && rm -r /tmp/judge-toolchain
+
 ENV PATH="/opt/kotlin/bin:${PATH}"
 
 ENTRYPOINT ["/usr/bin/tini", "/code/run"]

@@ -1,0 +1,32 @@
+#!/bin/bash
+set -euo pipefail
+
+install -Dm644 "$(dirname "$0")/Windows.pas" /usr/lib/fpc/Windows.pas
+fpc -Fe/dev/stderr -O2 /usr/lib/fpc/Windows.pas
+
+testlib_url=https://raw.githubusercontent.com/VNOI-Admin/testlib/3fffb7a510489e15cae0df18814c052e5416ead3
+flags=(-Wall -DONLINE_JUDGE -O2 -fmax-errors=5 -march=native -s)
+
+curl -fsSL "$testlib_url/testlib.h" -o /usr/include/testlib.h
+g++ -std=c++17 "${flags[@]}" /usr/include/testlib.h
+
+header=/usr/include/testlib_themis_cms.h
+curl -fsSL "$testlib_url/testlib_themis_cms.h" -o "$header"
+mkdir -p "$header.gch"
+g++ -std=c++17 "${flags[@]}" -DTHEMIS "$header" -o "$header.gch/themis"
+g++ -std=c++17 "${flags[@]}" -DCMS    "$header" -o "$header.gch/cms"
+g++ -std=c++17 "${flags[@]}"          "$header" -o "$header.gch/testlib"
+
+while IFS= read -r -d '' header; do
+    # Keep <cassert> available through <bits/stdc++.h> for older submissions on GCC 16+.
+    if ! grep -q '#include <cassert>' "$header"; then
+        sed -i '/^#include <cstdio>/a#include <cassert>' "$header"
+    fi
+
+    mkdir -p "$header.gch"
+    for standard in 03 11 14 17 20 23; do
+        g++ "-std=c++$standard" "${flags[@]}" -o "$header.gch/cpp$standard" "$header"
+    done
+    g++ -std=gnu++20 -O2 -s -static -o "$header.gch/cppicpc" "$header"
+    g++ -std=c++14 -pipe -O2 -s -static -DTHEMIS -o "$header.gch/cppthemis" "$header"
+done < <(find /usr/include -name stdc++.h -print0)

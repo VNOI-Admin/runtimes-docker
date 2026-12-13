@@ -1,18 +1,13 @@
 FROM vnoj/runtimes-tier1
 
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends openjdk-25-jdk-headless openjdk-25-jre-headless golang unzip jq && \
+    apt-get install -y --no-install-recommends openjdk-25-jdk-headless openjdk-25-jre-headless golang jq && \
     rm -rf /var/lib/apt/lists/*
 
-ARG SCRATCHRUN_ZIP_URL
 ARG KOTLIN_ZIP_URL
 
-# Install scratch-run + pypy2 + kotlin + rust
-RUN curl -fsSL -o scratch-run.zip "$SCRATCHRUN_ZIP_URL" && \
-        unzip scratch-run.zip && \
-        mv scratch-run /usr/bin/scratch-run && \
-        rm scratch-run.zip && \
-    if [ "$(arch)" = x86_64 ]; then PYPY_ARCH=linux64; else PYPY_ARCH="$(arch)"; fi && \
+# Install pypy2 + kotlin + rust
+RUN if [ "$(arch)" = x86_64 ]; then PYPY_ARCH=linux64; else PYPY_ARCH="$(arch)"; fi && \
     mkdir /opt/pypy2 && curl -L "$(curl https://pypy.org/download.html | grep "/pypy2.*$PYPY_ARCH" | head -n1 | cut -d'"' -f4)" | \
         tar xz -C /opt/pypy2 --strip-components=1 && /opt/pypy2/bin/pypy -mcompileall && \
         chmod a+rx /opt/pypy2/lib /opt/pypy2/lib/*.so* && \
