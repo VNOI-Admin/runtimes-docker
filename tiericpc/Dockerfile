@@ -13,7 +13,7 @@ RUN apt-get clean && rm -rf /var/lib/apt/lists/* && \
     useradd -m judge
 
 COPY shared/download_testlib_and_precompile /tmp/download_testlib_and_precompile
-RUN bash /tmp/download_testlib_and_precompile && rm /tmp/download_testlib_and_precompile
+RUN /tmp/download_testlib_and_precompile && rm /tmp/download_testlib_and_precompile
 
 ENV PATH="/opt/kotlin/bin:${PATH}"
 
