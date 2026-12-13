@@ -15,8 +15,11 @@ RUN echo deb http://deb.debian.org/debian/ bullseye main > /etc/apt/sources.list
     rm -f /opt/pypy3/bin/python* && \
     useradd -m judge
 
-COPY shared/ /tmp/judge-toolchain/
-RUN bash /tmp/judge-toolchain/install && rm -r /tmp/judge-toolchain
+COPY shared/Windows.pas /usr/lib/fpc/Windows.pas
+COPY shared/download_testlib_and_precompile /tmp/download_testlib_and_precompile
+RUN fpc -Fe/dev/stderr -O2 /usr/lib/fpc/Windows.pas && \
+    bash /tmp/download_testlib_and_precompile && \
+    rm /tmp/download_testlib_and_precompile
 
 ENV PATH="/opt/pypy3/bin:${PATH}"
 ENTRYPOINT ["/usr/bin/tini", "/code/run"]

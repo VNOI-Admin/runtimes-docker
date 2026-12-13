@@ -1,7 +1,0 @@
-#!/bin/bash
-set -e
-
-script_dir=$(dirname "$0")
-install -Dm644 "$script_dir/Windows.pas" /usr/lib/fpc/Windows.pas
-fpc -Fe/dev/stderr -O2 /usr/lib/fpc/Windows.pas
-bash "$script_dir/download_testlib_and_precompile"
